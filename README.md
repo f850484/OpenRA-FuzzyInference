@@ -10,8 +10,8 @@ The same **3,213,988 input cases** were checked against the original model for e
 
 | Metric | Original | Replacement |
 | --- | ---: | ---: |
-| Default evaluation | 64.597 ?s | 2.009 ?s |
-| Rush evaluation | 69.775 ?s | 0.748 ?s |
+| Default evaluation | 64.597 us | 2.009 us |
+| Rush evaluation | 69.775 us | 0.748 us |
 | Default allocation | 5,792 bytes | 0 bytes |
 | Rush allocation | 5,936 bytes | 0 bytes |
 
@@ -32,6 +32,6 @@ Both test modes can run from a fresh clone using verified result hashes. For a l
 
 ## Integration and scope
 
-Add the evaluator source to OpenRA.Mods.Common, call it from the existing squad policy wrapper, and remove the fuzzy library package reference. OpenRA continues to compute squad metrics and apply the strict score threshold. The code supports these two policies with their fixed sets and output range. It has no generic rules API or compatibility guarantee for other OpenRA versions. [Integration guide](docs/INTEGRATION.md) ? [Mathematical specification](docs/MATHEMATICS.md)
+Add the evaluator source to OpenRA.Mods.Common, call it from the existing squad policy wrapper, and remove the fuzzy library package reference. OpenRA continues to compute squad metrics and apply the strict score threshold. The code supports these two policies with their fixed sets and output range. It has no generic rules API or compatibility guarantee for other OpenRA versions. [Integration guide](docs/INTEGRATION.md) | [Mathematical specification](docs/MATHEMATICS.md)
 
-The project is licensed under GPL-3.0-or-later and retains attribution for OpenRA's policy configuration. The evaluator was developed with AI assistance. [License](LICENSE) ? [Implementation provenance](docs/PROVENANCE.md)
+The project is licensed under GPL-3.0-or-later and retains attribution for OpenRA's policy configuration. The evaluator was developed with AI assistance. [License](LICENSE) | [Implementation provenance](docs/PROVENANCE.md)
