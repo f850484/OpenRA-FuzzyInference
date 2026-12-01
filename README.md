@@ -1,6 +1,14 @@
 # OpenRA Fuzzy Inference
 
-A lightweight C# evaluator for the Default and Rush squad policies in OpenRA playtest-20261026. It turns normalized squad health, relative firepower and relative speed into an attack-or-flee score. It was created to remove OpenRA's fuzzy library dependency from a downstream build where a compatible redistribution grant for the linked library could not be verified.
+A lightweight, dependency-free C# replacement for OpenRA's fuzzy attack-or-flee decision system, supporting both of its built-in inference policies: Default and Rush. These are decision policies, not squad types. The implementation targets OpenRA playtest-20261026 and turns normalized squad health, relative firepower and relative speed into an attack-or-flee score.
+
+## Why this replacement exists
+
+The primary motivation is licensing, not performance. OpenRA uses FuzzyLogicLibrary (FuzzyNet), which is identified as GPLv2, while OpenRA itself is licensed under GPL-3.0-or-later. During preparation of a downstream SDK-based distribution, we could not verify whether the original library's license permits use under GPLv3 or otherwise grants permission to redistribute the linked combination. If the library is GPL-2.0-only, the two licenses are incompatible.
+
+This project removes that dependency by implementing the required inference functionality independently under GPL-3.0-or-later. The goal is to preserve OpenRA's existing attack-or-flee behavior while eliminating reliance on the unresolved library license. Improved performance and reduced memory allocation are additional benefits. This is not a finding of a license violation by OpenRA. See [implementation provenance](docs/PROVENANCE.md) for the licensing background and development methodology.
+
+## How it works
 
 The evaluator computes trapezoidal membership, evaluates the two fixed rule sets with minimum and maximum, and integrates the clipped output using composite Simpson quadrature. Its fixed policy and scalar arithmetic avoid the original evaluator's generic rule processing and intermediate collections.
 
