@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../src/OpenRA.FuzzyInference.csproj" />
+    <Compile Include="../tests/ReferenceModel.cs" Link="ReferenceModel.cs" />
+  </ItemGroup>
+</Project>

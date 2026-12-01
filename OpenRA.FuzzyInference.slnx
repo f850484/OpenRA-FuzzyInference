@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/OpenRA.FuzzyInference.csproj" />
+  <Project Path="tests/Inference.Tests.csproj" />
+  <Project Path="benchmarks/Inference.Benchmarks.csproj" />
+</Solution>
