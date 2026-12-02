@@ -13,6 +13,7 @@ internal readonly record struct SquadInput(double OwnHealth, double EnemyHealth,
 
 internal static class ReferenceModel
 {
+	internal const string ReferenceDirectoryVariable = "OPENRA_FUZZY_REFERENCE";
 	const string Common = "OpenRA.Mods.Common.dll";
 	const string SquadNamespace = "OpenRA.Mods.Common.Traits.BotModules.Squads.";
 	const BindingFlags StaticMembers = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -28,16 +29,14 @@ internal static class ReferenceModel
 		}
 	}
 
-	internal static Func<bool, SquadInput, double> OpenLegacy(string engine)
+	internal static (Func<SquadInput, double> Default, Func<SquadInput, double> Rush) OpenLegacy(string engine)
 	{
 		var folder = Path.GetFullPath(engine);
 		CheckHash(folder, Common, "1cf381887df9b52ddfdf6d9fc5f8ab613a9b928ff145103cd3297af5c08cab38");
 		CheckHash(folder, "FuzzyLogicLibrary.dll", "5af698056045abc5eaacf6b4f81108152e55489dd157f043ea8ca7a880b61dfa");
 		var common = new EngineContext(folder).LoadFromAssemblyPath(Path.Combine(folder, Common));
 		var wrapper = common.GetType(SquadNamespace + "AttackOrFleeFuzzy", throwOnError: true)!;
-		var evaluateDefault = BindPolicy(wrapper, "Default");
-		var evaluateRush = BindPolicy(wrapper, "Rush");
-		return (rush, input) => rush ? evaluateRush(input) : evaluateDefault(input);
+		return (BindPolicy(wrapper, "Default"), BindPolicy(wrapper, "Rush"));
 	}
 
 	internal static Func<bool, SquadInput, double> OpenReplacement(string assemblyPath)

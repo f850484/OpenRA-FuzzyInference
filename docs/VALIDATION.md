@@ -1,56 +1,51 @@
 # Validation
 
-Use .NET SDK 10.0.100 or a patch in that SDK band. All three projects build offline with the SDK's reference packs. The test runner returns exit code 1 on a digest or comparison mismatch. Unhandled errors also fail the run.
+Use .NET SDK 10.0.100 or a patch in its SDK band. The test and benchmark projects restore pinned NuGet dependencies. The production library builds with the SDK's reference packs alone.
 
 ~~~sh
-dotnet build -c Release
-dotnet run --project tests -c Release --no-build -- --quick
-dotnet run --project tests -c Release --no-build -- --full
+dotnet restore --locked-mode
+dotnet build -c Release --no-restore
+dotnet test tests/Inference.Tests.csproj -c Release --no-build --filter TestCategory=Fast
+dotnet test tests/Inference.Tests.csproj -c Release --no-build --filter TestCategory=Exhaustive --logger 'console;verbosity=detailed'
 ~~~
 
-## What the tests cover
+## NUnit coverage
 
-The quick mode has 15,988 cases. It includes the full boundary and decision-transition sets plus 1,000 seeded inputs per policy. Full mode expands the seeded portion to 1,600,000 inputs per policy. The two policies share one `Random(247591)` sequence, evaluated in Default, then Rush order.
+`Fast` includes the worked cases and 15,988 corpus inputs. `Exhaustive` covers 3,213,988 corpus inputs. Each corpus is one NUnit test with per-policy counts and digests, so test discovery and logs stay small. Default then Rush share a `Random(247591)` stream. The short and full corpora start Rush at different points in that stream.
 
-- Boundary tests cross a grid for each of the four inputs. The resulting 5,184 cases per policy include overlapping terms and upper endpoints. Separate probes exercise NaN, infinities and out-of-range values in each slot.
-- Decision-transition tests walk unit intervals of own health at a grid of fixed opposing health, power and speed values. When finite endpoint scores land on different sides of 30, the runner bisects the interval and checks adjacent binary64 and binary32 inputs.
-- Seeded cases alternate between continuous draws, draws rounded to binary32, perturbations of knots and the next binary64 value above a sampled knot. Relative inputs alternate between the full range and the range up to 160, which contains most power and speed breakpoints.
-- The worked examples check a clear attack, a clear flee, empty output, and validation precedence for an input tuple with both a NaN and a range violation.
+- The boundary grid crosses 5,184 combinations per policy, including overlapping terms, upper endpoints and zero activation. Separate probes exercise NaN, infinities and range errors in each slot.
+- Decision-transition cases bisect a crossing of the strict score threshold of 30, then check adjacent binary64 and binary32 inputs. Seeded cases include continuous inputs, float-rounded inputs and values at or near membership knots.
+- The individual tests check rule and centroid outcomes, range-validation precedence, empty output, and bit-for-bit stability across repeated evaluations interleaved with another policy.
 
-In both modes, the test hashes each policy's sequence of little-endian 64-bit score encodings plus a one-byte exception flag. NaNs and signed zeros are canonicalized. Exceptions must be `ArgumentException`. The expected hashes were obtained after comparisons against the pinned legacy model and validated replacement assemblies. That lets a fresh checkout check the corpus with no game installation. A live run additionally compares the score, strict threshold decision, NaN classification and exception type for each case. Finite score comparisons use exact equality. Diagnostics print the first inputs that disagree.
+The pinned digest encodes each score as a little-endian 64-bit value and adds one byte for the exception flag. NaNs and signed zeros are canonicalized. Exact results are checked against the historical digests. A live run can identify an individual disagreement and reports the input tuple, policy, score, threshold decision and exception type.
 
 ## Live reference comparison
 
-Supply a locally obtained Windows x64 OpenRA playtest-20261026 installation with the following files. The runner resolves assemblies from that directory and rejects a different Common or fuzzy library SHA-256.
+Supply a locally obtained Windows x64 OpenRA playtest-20261026 installation. The harness requires these two SHA-256 values before loading the original evaluator. [Official OpenRA playtest](https://github.com/OpenRA/OpenRA/releases/tag/playtest-20261026)
 
 | File | SHA-256 |
 | --- | --- |
-| OpenRA.Mods.Common.dll | `1cf381887df9b52ddfdf6d9fc5f8ab613a9b928ff145103cd3297af5c08cab38` |
-| FuzzyLogicLibrary.dll | `5af698056045abc5eaacf6b4f81108152e55489dd157f043ea8ca7a880b61dfa` |
+| `OpenRA.Mods.Common.dll` | `1cf381887df9b52ddfdf6d9fc5f8ab613a9b928ff145103cd3297af5c08cab38` |
+| `FuzzyLogicLibrary.dll` | `5af698056045abc5eaacf6b4f81108152e55489dd157f043ea8ca7a880b61dfa` |
 
-~~~sh
-dotnet run --project tests -c Release --no-build -- --full --reference "/path/to/OpenRA"
+~~~powershell
+$env:OPENRA_FUZZY_REFERENCE = 'C:\Program Files\OpenRA (playtest)'
+dotnet test tests/Inference.Tests.csproj -c Release --no-build --filter TestCategory=ReferenceQuick --logger 'console;verbosity=detailed'
+dotnet test tests/Inference.Tests.csproj -c Release --no-build --filter TestCategory=Reference --logger 'console;verbosity=detailed'
 ~~~
 
-The harness invokes OpenRA's original Default and Rush models with the same four inputs used by the standalone evaluator. It binds the legacy calculation method once. The harness tests inference directly, outside the actor and game loop. [Official OpenRA playtest](https://github.com/OpenRA/OpenRA/releases/tag/playtest-20261026)
+Check that the test passed and printed the per-policy comparison counts. Reference tests are skipped when the environment variable is absent. The runner binds the original calculation once, supplies the same input metrics and compares exact score, decision, NaN classification and exception type. It compares inference outside the actor and game loop.
 
-To compare an independently built engine that contains `SquadInference`, also pass `--compare "/path/to/OpenRA.Mods.Common.dll"`. This option can be repeated to compare multiple builds in the same run. Each comparison assembly is loaded from its own directory, and its hash is printed.
+To also compare a locally built Common assembly containing `SquadInference`, set `OPENRA_FUZZY_COMPARE` to the DLL's absolute path before running the reference test. Use the platform path-list separator (`;` on Windows, `:` on Unix) for multiple assemblies. They are loaded separately, identified by SHA-256, and checked directly against the same original results. [Licensing and provenance](PROVENANCE.md)
 
-| Policy | Input cases per installed configuration | Scores within 0.01 of 30 |
-| --- | ---: | ---: |
-| Default | 1,606,707 | 336 |
-| Rush | 1,607,281 | 949 |
-| Total | 3,213,988 | 1,285 |
+## BenchmarkDotNet
 
-The earlier comparison tested both an ordinary engine and a controller-enabled engine build from the same playtest against the stock reference. All 6,427,976 comparisons matched. The standalone extraction was checked against both replacement assemblies and the same stock model. Each full run had 234,913 Default NaN scores, 234,483 Rush NaN scores and 16 range exceptions per policy. Finite input combinations outside this sample, different policy or engine revisions and whole-engine compatibility require separate evidence.
-
-## Evaluator benchmarks
+The standalone command runs the replacement on its own. In the PowerShell session above, the same command adds the two hash-verified original policies as baselines.
 
 ~~~sh
-dotnet run --project benchmarks -c Release --no-build
-dotnet run --project benchmarks -c Release --no-build -- --reference "/path/to/OpenRA"
+dotnet run --project benchmarks/Inference.Benchmarks.csproj -c Release --no-build -- --filter '*' --artifacts .artifacts/benchmark-results
 ~~~
 
-The program warms up each evaluator with 2,000 calls per policy. It times four 25,000-call batches per implementation and alternates their order. Both implementations get the same modular input sequence. The benchmark combines the returned scores and checks that the sums agree when a reference is supplied. NaN scores are skipped in the checksum. Elapsed time comes from `Stopwatch` and managed allocations from `GC.GetAllocatedBytesForCurrentThread`. Results are batch medians per call.
+Both implementations receive identical inputs through prebound delegates. Single-call cases use three representative tuples. The varied workload repeats the historical sequence of 25,000 inputs per batch. Setup precomputes the inputs and, for local comparisons, checks score equality. The measured methods return the score or the batch sum to BenchmarkDotNet. Times and MemoryDiagnoser values are normalized per inference. BenchmarkDotNet controls the warmup and measurement iterations and reports the host environment.
 
-The original measurement used Windows x64 on an AMD Ryzen 7 5800H and .NET 10. It measured 64.597 ?s and 5,792 bytes for Default, and 69.775 ?s and 5,936 bytes for Rush. The replacement measured 2.009 ?s for Default and 0.748 ?s for Rush, with zero managed allocation in either measurement. The standalone reproduction generates the same input sequence before timing and uses a small delegate adapter to call a local reference. CPU load, runtime and JIT choices affect elapsed times. Neither measurement includes actor traversal, network synchronization or overall simulation time.
+GitHub Actions runs the fast suite and compiles the benchmark project on pushes to `main` and pull requests. The **Validation** workflow can run the exhaustive digest test on demand. The separate **Benchmarks** workflow runs standalone measurements on demand and writes the two compact reports to the job summary. The local workflow supplies the original model for A/B comparisons. [Measured results and limitations](RESULTS.md)

@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/OpenRA.FuzzyInference.csproj" />
+    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
     <Compile Include="../tests/ReferenceModel.cs" Link="ReferenceModel.cs" />
   </ItemGroup>
 </Project>
